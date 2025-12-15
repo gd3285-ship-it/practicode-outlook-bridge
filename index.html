@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <title>מערכת יצירת טיוטות Outlook</title>
+    <style>
+        /* CSS בסיסי לעיצוב הטופס */
+        body { font-family: Arial, sans-serif; padding: 20px; max-width: 600px; margin: auto; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input[type="text"], textarea { width: 100%; padding: 8px; margin-top: 5px; border: 1px solid #ccc; box-sizing: border-box; }
+        button { background-color: #4CAF50; color: white; padding: 10px 15px; border: none; cursor: pointer; margin-top: 20px; }
+        #status { margin-top: 15px; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+    <h2>📧 יצירת טיוטות אוטומטיות ב-Outlook</h2>
+
+    <form id="draftForm">
+        <label for="recipients">נמענים (מופרד בפסיקים, לדוגמה: a@org.com, b@org.com):</label>
+        <textarea id="recipients" required></textarea>
+
+        <label for="subject">נושא ההודעה:</label>
+        <input type="text" id="subject" required>
+
+        <label for="body">גוף ההודעה:</label>
+        <textarea id="body" rows="6" required></textarea>
+
+        <label for="attachmentPath">נתיב קובץ מצורף מקומי (לדוגמה: C:\Files\MyReport.docx):</label>
+        <input type="text" id="attachmentPath" required>
+
+        <button type="submit">שלח ליצירת טיוטות</button>
+    </form>
+
+    <div id="status"></div>
+
+    <script>
+        // כתובת השרת המקומי שלנו (הגשר)
+        const LOCAL_SERVER_URL = 'http://localhost:5000/create_drafts';
+
+        document.getElementById('draftForm').addEventListener('submit', function(event) {
+            event.preventDefault(); // מניעת טעינה מחדש של הדף
+
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = 'שולח בקשה לשרת המקומי... אנא המתן לפתיחת Outlook.';
+            statusDiv.style.color = '#333';
+
+            // איסוף הנתונים מהטופס
+            const formData = {
+                recipients: document.getElementById('recipients').value.split(',').map(s => s.trim()).filter(s => s.length > 0),
+                subject: document.getElementById('subject').value,
+                body: document.getElementById('body').value,
+                attachment_path: document.getElementById('attachmentPath').value
+            };
+
+            // ביצוע בקשת POST לשרת המקומי
+            fetch(LOCAL_SERVER_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(formData),
+            })
+            .then(response => {
+                // בדיקה אם השרת החזיר תשובה חיובית (קוד 200)
+                if (response.ok) {
+                    return response.json();
+                }
+                // אם קבלנו שגיאה מהשרת המקומי
+                throw new Error('שגיאה בשרת המקומי. ודא שהשרת פועל.');
+            })
+            .then(data => {
+                // עדכון הסטטוס בהצלחה
+                statusDiv.innerHTML = `✅ הצלחה: השרת קיבל את הנתונים והחל ליצור טיוטות. (סה"כ: ${data.draft_count} טיוטות)`;
+                statusDiv.style.color = 'green';
+            })
+            .catch(error => {
+                // טיפול בשגיאות (כמו אם השרת לא מגיב)
+                statusDiv.innerHTML = `❌ שגיאה: ${error.message}. בדוק את חיבור השרת.`;
+                statusDiv.style.color = 'red';
+                console.error('Error:', error);
+            });
+        });
+    </script>
+
+</body>
+</html>
